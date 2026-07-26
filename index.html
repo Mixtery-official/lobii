@@ -7,819 +7,262 @@
 <meta name="description" content="LOBII Hotel BGM System — 24時間自動音響管理システム">
 <meta name="robots" content="noindex">
 <style>
-/* ═══════════════════════════════════════════
-   TOKENS
-═══════════════════════════════════════════ */
 :root {
-  --bg-from: #0a1628;
-  --bg-to:   #0f2040;
-  --accent:  #c8a96e;
-  --accent2: #e8d5a3;
-  --text-primary:   #f5f0e8;
-  --text-secondary: rgba(245,240,232,0.45);
-  --text-tertiary:  rgba(245,240,232,0.25);
-  --card-bg:     rgba(245,240,232,0.04);
-  --card-border: rgba(245,240,232,0.10);
-  --fade-dur: 6s;
-  /* 昼間モード用（JSから切り替え） */
-  --is-light: 0;
-}
-
-/* ═══════════════════════════════════════════
-   RESET & BASE
-═══════════════════════════════════════════ */
-*, *::before, *::after { margin:0; padding:0; box-sizing:border-box; }
-html { width:100%; min-height:100%; }
-body {
-  width: 100%;
-  min-height: 100vh;
-  overflow-x: hidden;
-  overflow-y: auto;
-  font-family: 'Helvetica Neue', Arial, 'Hiragino Sans', sans-serif;
-  background: linear-gradient(155deg, var(--bg-from) 0%, var(--bg-to) 100%);
-  background-attachment: fixed;
-  transition: background var(--fade-dur) ease;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  color: var(--text-primary);
-  padding: 80px 0 80px;
-}
-
-/* ═══════════════════════════════════════════
-   AMBIENT LAYER
-═══════════════════════════════════════════ */
-#ambient {
-  position: fixed; inset: 0;
-  pointer-events: none;
-  overflow: hidden;
-  z-index: 0;
-}
-.orb {
-  position: absolute;
-  border-radius: 50%;
-  filter: blur(90px);
-  opacity: 0;
-  transition: background 5s ease, opacity 5s ease;
-  animation: drift 22s ease-in-out infinite alternate;
-}
-#orb1 { width:600px; height:600px; top:-150px; left:-150px; animation-delay:0s; }
-#orb2 { width:500px; height:500px; bottom:-120px; right:-120px; animation-delay:-11s; }
-#orb3 { width:300px; height:300px; top:40%; left:40%; animation-delay:-5s; opacity:0; }
-
-@keyframes drift {
-  from { transform: translate(0,0) scale(1); }
-  to   { transform: translate(50px,-40px) scale(1.12); }
-}
-
-/* ═══════════════════════════════════════════
-   TIMELINE BAR（上部）
-═══════════════════════════════════════════ */
-.timeline {
-  position: fixed;
-  top: 0; left: 0; right: 0;
-  z-index: 5;
-  display: flex;
-  height: 3px;
-}
-.tl-seg {
-  flex: 1;
-  height: 100%;
-  background: rgba(255,255,255,0.08);
-  transition: background 1.5s ease;
-  position: relative;
-}
-.tl-seg.active { background: var(--accent); }
-.tl-seg.past   { background: rgba(255,255,255,0.18); }
-
-/* ═══════════════════════════════════════════
-   HOTEL NAME（上部ロゴ）
-═══════════════════════════════════════════ */
-.hotel-header {
-  position: fixed;
-  top: 10px; left: 0; right: 0;
-  text-align: center;
-  z-index: 7;           /* bannerより前面 */
-  pointer-events: none;
-}
-.hotel-name {
-  font-size: 11px;
-  letter-spacing: 5px;
-  text-transform: uppercase;
-  color: var(--text-secondary);
-  font-weight: 400;
-}
-.hotel-sub {
-  font-size: 10px;
-  letter-spacing: 3px;
-  color: var(--text-tertiary);
-  margin-top: 3px;
-}
-
-/* ═══════════════════════════════════════════
-   MAIN CARD
-═══════════════════════════════════════════ */
-.card {
-  position: relative; z-index: 2;
-  background: var(--card-bg);
-  border: 1px solid var(--card-border);
-  border-radius: 20px;
-  padding: 44px 52px 40px;
-  width: min(560px, 92vw);
-  backdrop-filter: blur(24px);
-  -webkit-backdrop-filter: blur(24px);
-}
-
-/* ── 時刻 ── */
-.clock-wrap {
-  display: flex;
-  align-items: baseline;
-  justify-content: center;
-  gap: 10px;
-  margin-bottom: 4px;
-}
-.clock {
-  font-family: 'Courier New', Courier, monospace;
-  font-size: 64px;
-  font-weight: 300;
-  letter-spacing: 2px;
-  color: var(--text-primary);
-  line-height: 1;
-}
-.clock-date {
-  font-size: 11px;
-  letter-spacing: 2px;
-  color: var(--text-secondary);
-  text-align: center;
-  margin-bottom: 20px;
-}
-
-/* ── 時間帯バッジ ── */
-.period-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 5px 16px;
-  border-radius: 100px;
-  border: 1px solid rgba(200,169,110,0.3);
-  background: rgba(200,169,110,0.08);
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 3px;
-  text-transform: uppercase;
-  color: var(--accent);
-  margin-bottom: 28px;
-  transition: all 1.5s ease;
-}
-.period-dot {
-  width: 6px; height: 6px;
-  border-radius: 50%;
-  background: var(--accent);
-  animation: pulse 2.5s ease-in-out infinite;
-}
-@keyframes pulse {
-  0%,100% { opacity:1; transform:scale(1); }
-  50%      { opacity:0.35; transform:scale(0.65); }
-}
-
-/* ── 区切り ── */
-.divider {
-  width: 100%; height: 1px;
-  background: var(--card-border);
-  margin: 24px 0;
-}
-
-/* ── トラック情報 ── */
-.now-playing-eyebrow {
-  font-size: 10px;
-  letter-spacing: 3px;
-  text-transform: uppercase;
-  color: var(--text-tertiary);
-  margin-bottom: 8px;
-}
-.track-name {
-  font-size: 20px;
-  font-weight: 500;
-  color: var(--text-primary);
-  margin-bottom: 4px;
-  min-height: 28px;
-  transition: opacity 0.6s;
-}
-.track-meta {
-  font-size: 12px;
-  color: var(--text-secondary);
-  font-family: 'Courier New', monospace;
-  min-height: 18px;
-  letter-spacing: 0.5px;
-}
-
-/* ── ボリューム / クロスフェード ── */
-.vol-section { margin-top: 22px; }
-.vol-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin-bottom: 8px;
-}
-.vol-label {
-  font-size: 10px;
-  letter-spacing: 2px;
-  text-transform: uppercase;
-  color: var(--text-tertiary);
-  width: 64px;
-  text-align: right;
-  flex-shrink: 0;
-}
-.vol-track {
-  flex: 1;
-  height: 2px;
-  background: rgba(255,255,255,0.08);
-  border-radius: 1px;
-  overflow: hidden;
-}
-.vol-fill {
-  height: 100%;
-  border-radius: 1px;
-  background: var(--accent);
-  width: 0%;
-  transition: width 0.25s linear, background 2s ease;
-}
-.vol-val {
-  font-size: 10px;
-  color: var(--text-tertiary);
-  width: 32px;
-  font-family: 'Courier New', monospace;
-}
-
-/* ── スタータス行 ── */
-.status-row {
-  margin-top: 20px;
-  display: flex;
-  gap: 8px;
-  flex-wrap: wrap;
-  justify-content: center;
-}
-.chip {
-  font-size: 10px;
-  padding: 4px 12px;
-  border-radius: 100px;
-  background: rgba(255,255,255,0.05);
-  color: var(--text-tertiary);
-  letter-spacing: 1.5px;
-  text-transform: uppercase;
-  border: 1px solid transparent;
-  transition: all 0.4s;
-}
-.chip.on {
-  background: rgba(200,169,110,0.15);
-  color: var(--accent);
-  border-color: rgba(200,169,110,0.3);
-}
-.chip.warn {
-  background: rgba(200,80,80,0.15);
-  color: #e08080;
-  border-color: rgba(200,80,80,0.3);
-}
-
-/* ── 手動オーバーライド ── */
-.override-section {
-  margin-top: 24px;
-  padding-top: 20px;
-  border-top: 1px solid var(--card-border);
-}
-.override-label {
-  font-size: 10px;
-  letter-spacing: 2.5px;
-  text-transform: uppercase;
-  color: var(--text-tertiary);
-  margin-bottom: 12px;
-}
-.override-grid {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 6px;
-}
-.override-btn {
-  padding: 8px 4px;
-  border-radius: 8px;
-  border: 1px solid var(--card-border);
-  background: rgba(255,255,255,0.03);
-  color: var(--text-secondary);
-  font-size: 9px;
-  letter-spacing: 1.5px;
-  text-transform: uppercase;
-  cursor: pointer;
-  transition: all 0.2s;
-  line-height: 1.5;
-  text-align: center;
-}
-.override-btn:hover {
-  background: rgba(200,169,110,0.12);
-  border-color: rgba(200,169,110,0.35);
-  color: var(--accent);
-}
-.override-btn.current-period {
-  background: rgba(200,169,110,0.18);
-  border-color: rgba(200,169,110,0.5);
-  color: var(--accent2);
-}
-.override-time {
-  display: block;
-  font-size: 8px;
-  color: var(--text-tertiary);
-  margin-top: 2px;
-  letter-spacing: 1px;
-}
-
-/* ═══════════════════════════════════════════
-   SETTINGS PANEL
-═══════════════════════════════════════════ */
-.settings-btn {
-  position: fixed;
-  bottom: 24px; right: 24px;
-  z-index: 10;
-  width: 40px; height: 40px;
-  border-radius: 50%;
-  border: 1px solid var(--card-border);
-  background: var(--card-bg);
-  backdrop-filter: blur(12px);
-  color: var(--text-tertiary);
-  font-size: 16px;
-  cursor: pointer;
-  display: flex; align-items: center; justify-content: center;
-  transition: color 0.2s, border-color 0.2s;
-}
-.settings-btn:hover { color: var(--text-primary); border-color: var(--card-border); }
-
-.settings-panel {
-  position: fixed;
-  bottom: 72px; right: 24px;
-  z-index: 10;
-  background: #0e1e35;
-  border: 1px solid var(--card-border);
-  border-radius: 16px;
-  padding: 22px 24px;
-  width: 340px;
-  max-height: 80vh;
-  overflow-y: auto;
-  display: none;
-  backdrop-filter: blur(20px);
-}
-.settings-panel.open { display: block; }
-.settings-panel h3 {
-  font-size: 10px;
-  letter-spacing: 3px;
-  text-transform: uppercase;
-  color: var(--text-secondary);
-  margin-bottom: 16px;
-}
-.file-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin-bottom: 10px;
-}
-.file-row-label {
-  font-size: 10px;
-  color: var(--text-secondary);
-  width: 80px;
-  flex-shrink: 0;
-  letter-spacing: 1px;
-  line-height: 1.4;
-}
-.file-row input[type="file"] {
-  flex: 1;
-  font-size: 10px;
-  color: var(--text-secondary);
-  background: rgba(255,255,255,0.04);
-  border: 1px solid var(--card-border);
-  border-radius: 8px;
-  padding: 6px 8px;
-  cursor: pointer;
-}
-.file-row input[type="file"]::file-selector-button {
-  background: rgba(200,169,110,0.25);
-  border: none;
-  color: var(--accent);
-  font-size: 10px;
-  border-radius: 5px;
-  padding: 3px 8px;
-  cursor: pointer;
-  margin-right: 6px;
-}
-.file-saved-tag {
-  font-size: 9px;
-  color: #6db86d;
-  letter-spacing: 1px;
-  margin-left: 2px;
-  display: none;
-}
-.file-saved-tag.visible { display: inline; }
-.settings-divider {
-  height: 1px;
-  background: var(--card-border);
-  margin: 14px 0;
-}
-.settings-note {
-  font-size: 10px;
-  color: var(--text-tertiary);
-  line-height: 1.7;
-  letter-spacing: 0.3px;
-}
-.settings-note em { color: var(--accent); font-style: normal; }
-.clear-btn {
-  margin-top: 12px;
-  width: 100%;
-  padding: 8px;
-  border-radius: 8px;
-  border: 1px solid rgba(200,80,80,0.3);
-  background: rgba(200,80,80,0.08);
-  color: #e08080;
-  font-size: 10px;
-  letter-spacing: 2px;
-  cursor: pointer;
-  text-transform: uppercase;
-  transition: all 0.2s;
-}
-.clear-btn:hover { background: rgba(200,80,80,0.18); }
-
-/* ═══════════════════════════════════════════
-   START OVERLAY
-═══════════════════════════════════════════ */
-#overlay {
-  position: fixed; inset: 0;
-  z-index: 100;
-  background: #07111e;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 0;
-  transition: opacity 1s ease;
-}
-#overlay.hidden { opacity: 0; pointer-events: none; }
-
-.overlay-hotel {
-  font-size: 10px;
-  letter-spacing: 6px;
-  text-transform: uppercase;
-  color: rgba(200,169,110,0.5);
-  margin-bottom: 32px;
-}
-.overlay-title {
-  font-size: 22px;
-  font-weight: 300;
-  letter-spacing: 6px;
-  text-transform: uppercase;
-  color: var(--text-primary);
-  margin-bottom: 8px;
-}
-.overlay-sub {
-  font-size: 11px;
-  letter-spacing: 2px;
-  color: var(--text-secondary);
-  margin-bottom: 40px;
-  text-align: center;
-  line-height: 1.8;
-}
-.overlay-note {
-  font-size: 10px;
-  color: var(--text-tertiary);
-  margin-bottom: 28px;
-  text-align: center;
-  line-height: 1.7;
-  max-width: 320px;
-}
-#startBtn {
-  padding: 14px 48px;
-  border-radius: 100px;
-  border: 1px solid rgba(200,169,110,0.5);
-  background: rgba(200,169,110,0.12);
-  color: var(--accent);
-  font-size: 12px;
-  letter-spacing: 4px;
-  text-transform: uppercase;
-  cursor: pointer;
-  transition: all 0.25s;
-}
-#startBtn:hover {
-  background: rgba(200,169,110,0.25);
-  border-color: rgba(200,169,110,0.8);
-}
-
-/* ── トースト通知 ── */
-.toast {
-  position: fixed;
-  top: 40px; left: 50%;
-  transform: translateX(-50%) translateY(-20px);
-  z-index: 50;
-  background: rgba(14, 30, 53, 0.95);
-  border: 1px solid var(--card-border);
-  border-radius: 100px;
-  padding: 10px 24px;
-  font-size: 11px;
-  letter-spacing: 2px;
-  color: var(--accent);
-  opacity: 0;
-  transition: opacity 0.4s, transform 0.4s;
-  pointer-events: none;
-  backdrop-filter: blur(12px);
-  white-space: nowrap;
-}
-.toast.show {
-  opacity: 1;
-  transform: translateX(-50%) translateY(0);
-}
-
-/* ── override中インジケーター ── */
-.manual-banner {
-  position: fixed;
-  /* hotel-header（~40px高） + 余白12px = 52px 以下に配置 */
-  top: 52px; left: 50%;
-  transform: translateX(-50%);
-  z-index: 6;           /* hotel-header(z:7)の下 */
-  background: rgba(200,169,110,0.15);
-  border: 1px solid rgba(200,169,110,0.3);
-  border-radius: 100px;
-  padding: 5px 18px;
-  font-size: 9px;
-  letter-spacing: 2.5px;
-  text-transform: uppercase;
-  color: var(--accent);
-  white-space: nowrap;
-  display: none;
-}
-.manual-banner.visible { display: block; }
-
-/* ═══════════════════════════════════════════
-   TIPS PANEL（運用ガイダンス）
-═══════════════════════════════════════════ */
-.tips-panel {
-  position: fixed;
-  bottom: 24px;
-  left: 24px;
-  z-index: 10;
-  width: 260px;
-}
-.tips-toggle {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  cursor: pointer;
-  background: none;
-  border: none;
-  padding: 0;
-}
-.tips-toggle-dot {
-  width: 5px; height: 5px;
-  border-radius: 50%;
-  background: var(--text-tertiary);
-  flex-shrink: 0;
-}
-.tips-toggle-label {
-  font-size: 10px;
-  letter-spacing: 1.5px;
-  color: var(--text-tertiary);
-  text-transform: uppercase;
-}
-.tips-body {
-  display: none;
-  margin-bottom: 8px;
-  background: rgba(10,22,40,0.92);
-  border: 1px solid var(--card-border);
-  border-radius: 12px;
-  padding: 16px 18px;
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-}
-.tips-body.open { display: block; }
-.tips-title {
-  font-size: 9px;
-  letter-spacing: 3px;
-  text-transform: uppercase;
-  color: var(--accent);
-  margin-bottom: 12px;
-}
-.tips-item {
-  display: flex;
-  gap: 10px;
-  margin-bottom: 10px;
-  align-items: flex-start;
-}
-.tips-item:last-child { margin-bottom: 0; }
-.tips-num {
-  font-size: 9px;
-  font-family: 'Courier New', monospace;
-  color: var(--accent);
-  opacity: 0.7;
-  flex-shrink: 0;
-  margin-top: 1px;
-  width: 14px;
-}
-.tips-text {
-  font-size: 10px;
-  color: var(--text-secondary);
-  line-height: 1.7;
-  letter-spacing: 0.3px;
-}
-.tips-text em {
-  color: var(--text-primary);
-  font-style: normal;
-}
-.tips-divider {
-  height: 1px;
-  background: var(--card-border);
-  margin: 10px 0;
-}
-.tips-warn {
-  font-size: 9px;
-  color: rgba(224,128,128,0.7);
-  line-height: 1.6;
-  letter-spacing: 0.3px;
-}
-
-/* ═══════════════════════════════════════════
-   LIGHT MODE（Early Morning / Late Morning / Afternoon）
-   body.light-mode で適用
-═══════════════════════════════════════════ */
-body.light-mode .card {
-  background: rgba(255,255,255,0.55);
-  border-color: rgba(0,0,0,0.08);
-}
-body.light-mode .clock {
-  color: #1a1a2e;
-}
-body.light-mode .clock-date {
-  color: rgba(30,30,60,0.5);
-}
-body.light-mode .track-name {
-  color: #1a1a2e;
-}
-body.light-mode .track-meta {
-  color: rgba(30,30,60,0.45);
-}
-body.light-mode .now-playing-eyebrow {
-  color: rgba(30,30,60,0.35);
-}
-body.light-mode .divider {
-  background: rgba(0,0,0,0.08);
-}
-body.light-mode .vol-track {
-  background: rgba(0,0,0,0.08);
-}
-body.light-mode .vol-label,
-body.light-mode .vol-val {
-  color: rgba(30,30,60,0.35);
-}
-body.light-mode .chip {
-  background: rgba(0,0,0,0.05);
-  color: rgba(30,30,60,0.35);
-}
-body.light-mode .chip.on {
-  background: rgba(var(--accent-rgb),0.15);
-  color: var(--accent-dark);
-  border-color: rgba(var(--accent-rgb),0.35);
-}
-body.light-mode .override-section {
-  border-top-color: rgba(0,0,0,0.08);
-}
-body.light-mode .override-label {
-  color: rgba(30,30,60,0.35);
-}
-body.light-mode .override-btn {
-  background: rgba(0,0,0,0.04);
-  border-color: rgba(0,0,0,0.10);
-  color: rgba(30,30,60,0.55);
-}
-body.light-mode .override-btn:hover {
-  background: rgba(var(--accent-rgb),0.12);
-  border-color: rgba(var(--accent-rgb),0.35);
-  color: var(--accent-dark);
-}
-body.light-mode .override-btn.current-period {
-  background: rgba(var(--accent-rgb),0.18);
-  border-color: rgba(var(--accent-rgb),0.5);
-  color: var(--accent-dark);
-}
-body.light-mode .override-time {
-  color: rgba(30,30,60,0.3);
-}
-body.light-mode .hotel-name {
-  color: rgba(30,30,60,0.4);
-}
-body.light-mode .hotel-sub {
-  color: rgba(30,30,60,0.25);
-}
-body.light-mode .settings-btn {
-  background: rgba(255,255,255,0.6);
-  border-color: rgba(0,0,0,0.12);
-  color: rgba(30,30,60,0.5);
-}
-body.light-mode .tips-toggle-dot {
-  background: rgba(30,30,60,0.25);
-}
-body.light-mode .tips-toggle-label {
-  color: rgba(30,30,60,0.35);
-}
-body.light-mode .timeline .tl-seg {
-  background: rgba(0,0,0,0.08);
-}
-body.light-mode .timeline .tl-seg.past {
-  background: rgba(0,0,0,0.18);
-}
-
-/* ═══════════════════════════════════════════
-   RESPONSIVE — スマートフォン
-═══════════════════════════════════════════ */
-@media (max-width: 480px) {
-  body {
-    padding: 72px 0 100px;
-    justify-content: flex-start;
-  }
-
-  /* カード */
-  .card {
-    padding: 28px 20px 24px;
-    border-radius: 16px;
-    width: calc(100vw - 32px);
-  }
-
-  /* 時刻 */
-  .clock { font-size: 44px; letter-spacing: 1px; }
-  .clock-date { font-size: 10px; margin-bottom: 14px; }
-
-  /* 時間帯バッジ */
-  .period-badge {
-    font-size: 10px;
-    letter-spacing: 2px;
-    margin-bottom: 20px;
-  }
-
-  /* トラック情報 */
-  .track-name { font-size: 16px; }
-  .track-meta { font-size: 11px; }
-
-  /* ボリューム */
-  .vol-label { width: 52px; font-size: 9px; }
-
-  /* ステータスチップ */
-  .chip { font-size: 9px; padding: 3px 10px; }
-
-  /* Manual Override グリッド → 2列 */
-  .override-grid { grid-template-columns: repeat(2, 1fr); gap: 5px; }
-  .override-btn { font-size: 8px; padding: 7px 4px; }
-
-  /* Tipsパネル */
-  .tips-panel {
-    width: calc(100vw - 32px);
-    left: 16px;
-    bottom: 16px;
-  }
-
-  /* 設定パネル */
-  .settings-panel {
-    width: calc(100vw - 32px);
-    right: 16px;
-    bottom: 64px;
-    max-height: 70vh;
-  }
-
-  /* 設定ボタン */
-  .settings-btn { bottom: 16px; right: 16px; }
-
-  /* ホテルヘッダー */
-  .hotel-name { font-size: 9px; letter-spacing: 3px; }
-  .hotel-sub  { font-size: 9px; }
-
-  /* Manual Override バナー — スマホではヘッダーが少し小さくなるのでtopも調整 */
-  .manual-banner {
-    top: 46px;
-    font-size: 8px;
-    padding: 4px 14px;
-    letter-spacing: 1.5px;
-  }
-
-  /* トースト */
-  .toast { font-size: 10px; padding: 8px 18px; white-space: normal; text-align: center; max-width: 80vw; }
-
-  /* オーバーレイ */
-  .overlay-hotel { font-size: 9px; letter-spacing: 4px; }
-  .overlay-title { font-size: 18px; letter-spacing: 4px; }
-  #startBtn { padding: 12px 36px; font-size: 11px; }
+  --bg-from:#0a1628;--bg-to:#0f2040;
+  --accent:#c8a96e;--accent2:#e8d5a3;
+  --text-primary:#f5f0e8;
+  --text-secondary:rgba(245,240,232,.45);
+  --text-tertiary:rgba(245,240,232,.25);
+  --card-bg:rgba(245,240,232,.04);
+  --card-border:rgba(245,240,232,.10);
+  --fade-dur:6s;
+}
+*,*::before,*::after{margin:0;padding:0;box-sizing:border-box}
+html{width:100%;min-height:100%}
+body{
+  width:100%;min-height:100vh;overflow-x:hidden;overflow-y:auto;
+  font-family:'Helvetica Neue',Arial,'Hiragino Sans',sans-serif;
+  background:linear-gradient(155deg,var(--bg-from) 0%,var(--bg-to) 100%);
+  background-attachment:fixed;
+  transition:background var(--fade-dur) ease;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  color:var(--text-primary);padding:80px 0 100px;
+}
+/* AMBIENT */
+#ambient{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:0}
+.orb{position:absolute;border-radius:50%;filter:blur(90px);opacity:0;
+  transition:background 5s ease,opacity 5s ease;
+  animation:drift 22s ease-in-out infinite alternate}
+#orb1{width:600px;height:600px;top:-150px;left:-150px}
+#orb2{width:500px;height:500px;bottom:-120px;right:-120px;animation-delay:-11s}
+#orb3{width:300px;height:300px;top:40%;left:40%;animation-delay:-5s}
+@keyframes drift{from{transform:translate(0,0) scale(1)}to{transform:translate(50px,-40px) scale(1.12)}}
+/* TIMELINE */
+.timeline{position:fixed;top:0;left:0;right:0;z-index:5;display:flex;height:3px}
+.tl-seg{flex:1;height:100%;background:rgba(255,255,255,.08);transition:background 1.5s ease}
+.tl-seg.active{background:var(--accent)}
+.tl-seg.past{background:rgba(255,255,255,.18)}
+/* HEADER */
+.hotel-header{position:fixed;top:10px;left:0;right:0;text-align:center;z-index:7;pointer-events:none}
+.hotel-name{font-size:11px;letter-spacing:5px;text-transform:uppercase;color:var(--text-secondary);font-weight:400}
+.hotel-sub{font-size:10px;letter-spacing:3px;color:var(--text-tertiary);margin-top:3px}
+/* MANUAL BANNER */
+.manual-banner{
+  position:fixed;top:52px;left:50%;transform:translateX(-50%);z-index:6;
+  background:rgba(200,169,110,.15);border:1px solid rgba(200,169,110,.3);
+  border-radius:100px;padding:5px 18px;font-size:9px;letter-spacing:2.5px;
+  text-transform:uppercase;color:var(--accent);white-space:nowrap;display:none}
+.manual-banner.visible{display:block}
+/* TOAST */
+.toast{
+  position:fixed;top:40px;left:50%;transform:translateX(-50%) translateY(-20px);
+  z-index:50;background:rgba(14,30,53,.95);border:1px solid var(--card-border);
+  border-radius:100px;padding:10px 24px;font-size:11px;letter-spacing:2px;
+  color:var(--accent);opacity:0;transition:opacity .4s,transform .4s;
+  pointer-events:none;backdrop-filter:blur(12px);white-space:nowrap}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+/* CHANNEL SELECTOR */
+.channel-bar{
+  display:flex;gap:6px;margin-bottom:20px;
+  background:var(--card-bg);border:1px solid var(--card-border);
+  border-radius:12px;padding:5px;
+}
+.ch-btn{
+  flex:1;padding:8px 4px;border-radius:8px;border:none;
+  background:transparent;color:var(--text-tertiary);
+  font-size:9px;letter-spacing:1.5px;text-transform:uppercase;
+  cursor:pointer;transition:all .25s;line-height:1.5;text-align:center;
+}
+.ch-btn.active{
+  background:rgba(200,169,110,.18);color:var(--accent);
+  border:1px solid rgba(200,169,110,.35);
+}
+.ch-btn:hover:not(.active){color:var(--text-secondary);background:rgba(255,255,255,.05)}
+.ch-icon{display:block;font-size:14px;margin-bottom:2px}
+/* VOLUME GUIDE */
+.vol-guide{
+  margin-top:16px;padding:12px 16px;
+  background:rgba(200,169,110,.06);border:1px solid rgba(200,169,110,.15);
+  border-radius:10px;
+}
+.vol-guide-label{font-size:9px;letter-spacing:2px;text-transform:uppercase;color:var(--text-tertiary);margin-bottom:8px}
+.vol-guide-row{display:flex;align-items:center;gap:10px}
+.vol-guide-db{font-size:20px;font-weight:300;font-family:'Courier New',monospace;color:var(--accent);line-height:1}
+.vol-guide-unit{font-size:10px;color:var(--text-tertiary);margin-top:4px}
+.vol-guide-desc{font-size:11px;color:var(--text-secondary);line-height:1.5;flex:1}
+.vol-guide-bar{height:3px;background:rgba(255,255,255,.08);border-radius:2px;margin-top:8px;overflow:hidden}
+.vol-guide-fill{height:100%;border-radius:2px;background:var(--accent);transition:width .6s ease}
+/* CARD */
+.card{
+  position:relative;z-index:2;
+  background:var(--card-bg);border:1px solid var(--card-border);
+  border-radius:20px;padding:40px 48px 36px;
+  width:min(580px,92vw);backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px);
+}
+.clock-wrap{display:flex;align-items:baseline;justify-content:center;gap:10px;margin-bottom:4px}
+.clock{font-family:'Courier New',monospace;font-size:64px;font-weight:300;letter-spacing:2px;color:var(--text-primary);line-height:1}
+.clock-date{font-size:11px;letter-spacing:2px;color:var(--text-secondary);text-align:center;margin-bottom:16px}
+.period-badge{
+  display:inline-flex;align-items:center;gap:8px;padding:5px 16px;
+  border-radius:100px;border:1px solid rgba(200,169,110,.3);
+  background:rgba(200,169,110,.08);font-size:11px;font-weight:600;
+  letter-spacing:3px;text-transform:uppercase;color:var(--accent);
+  margin-bottom:24px;transition:all 1.5s ease;
+}
+.period-dot{width:6px;height:6px;border-radius:50%;background:var(--accent);animation:pulse 2.5s ease-in-out infinite}
+@keyframes pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.35;transform:scale(.65)}}
+.divider{width:100%;height:1px;background:var(--card-border);margin:20px 0}
+.now-playing-eyebrow{font-size:10px;letter-spacing:3px;text-transform:uppercase;color:var(--text-tertiary);margin-bottom:6px}
+.track-name{font-size:18px;font-weight:500;color:var(--text-primary);margin-bottom:3px;min-height:26px}
+.track-meta{font-size:11px;color:var(--text-secondary);font-family:'Courier New',monospace;min-height:16px}
+.track-count{font-size:10px;color:var(--text-tertiary);margin-top:3px;letter-spacing:1px}
+/* PLAYLIST DOTS */
+.playlist-dots{display:flex;gap:5px;margin-top:8px;flex-wrap:wrap}
+.pl-dot{
+  width:8px;height:8px;border-radius:50%;
+  background:rgba(255,255,255,.15);border:1px solid rgba(255,255,255,.2);
+  transition:all .3s;cursor:pointer;
+}
+.pl-dot.active{background:var(--accent);border-color:var(--accent)}
+.pl-dot.loaded{background:rgba(200,169,110,.35)}
+/* VOL */
+.vol-section{margin-top:18px}
+.vol-row{display:flex;align-items:center;gap:10px;margin-bottom:7px}
+.vol-label{font-size:10px;letter-spacing:2px;text-transform:uppercase;color:var(--text-tertiary);width:64px;text-align:right;flex-shrink:0}
+.vol-track{flex:1;height:2px;background:rgba(255,255,255,.08);border-radius:1px;overflow:hidden}
+.vol-fill{height:100%;border-radius:1px;background:var(--accent);width:0%;transition:width .25s linear,background 2s ease}
+.vol-val{font-size:10px;color:var(--text-tertiary);width:32px;font-family:'Courier New',monospace}
+/* STATUS */
+.status-row{margin-top:18px;display:flex;gap:6px;flex-wrap:wrap;justify-content:center}
+.chip{font-size:10px;padding:4px 11px;border-radius:100px;background:rgba(255,255,255,.05);color:var(--text-tertiary);letter-spacing:1.5px;text-transform:uppercase;border:1px solid transparent;transition:all .4s}
+.chip.on{background:rgba(200,169,110,.15);color:var(--accent);border-color:rgba(200,169,110,.3)}
+.chip.warn{background:rgba(200,80,80,.15);color:#e08080;border-color:rgba(200,80,80,.3)}
+/* LICENSE CHIP */
+.license-chip{
+  margin-top:12px;display:flex;align-items:center;justify-content:center;gap:6px;
+  padding:6px 14px;border-radius:100px;
+  background:rgba(100,200,100,.08);border:1px solid rgba(100,200,100,.2);
+  font-size:9px;letter-spacing:1.5px;color:rgba(160,220,160,.8);text-transform:uppercase;
+}
+/* OVERRIDE */
+.override-section{margin-top:20px;padding-top:18px;border-top:1px solid var(--card-border)}
+.override-label{font-size:10px;letter-spacing:2.5px;text-transform:uppercase;color:var(--text-tertiary);margin-bottom:10px}
+.override-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:5px}
+.override-btn{
+  padding:8px 4px;border-radius:8px;border:1px solid var(--card-border);
+  background:rgba(255,255,255,.03);color:var(--text-secondary);
+  font-size:9px;letter-spacing:1.5px;text-transform:uppercase;
+  cursor:pointer;transition:all .2s;line-height:1.5;text-align:center;
+}
+.override-btn:hover{background:rgba(200,169,110,.12);border-color:rgba(200,169,110,.35);color:var(--accent)}
+.override-btn.current-period{background:rgba(200,169,110,.18);border-color:rgba(200,169,110,.5);color:var(--accent2)}
+.override-time{display:block;font-size:8px;color:var(--text-tertiary);margin-top:2px;letter-spacing:1px}
+/* SETTINGS */
+.settings-btn{
+  position:fixed;bottom:24px;right:24px;z-index:10;width:40px;height:40px;
+  border-radius:50%;border:1px solid var(--card-border);background:var(--card-bg);
+  backdrop-filter:blur(12px);color:var(--text-tertiary);font-size:16px;
+  cursor:pointer;display:flex;align-items:center;justify-content:center;transition:color .2s}
+.settings-btn:hover{color:var(--text-primary)}
+.settings-panel{
+  position:fixed;bottom:72px;right:24px;z-index:10;background:#0e1e35;
+  border:1px solid var(--card-border);border-radius:16px;padding:22px 24px;
+  width:340px;max-height:80vh;overflow-y:auto;display:none;backdrop-filter:blur(20px);
+}
+.settings-panel.open{display:block}
+.settings-panel h3{font-size:10px;letter-spacing:3px;text-transform:uppercase;color:var(--text-secondary);margin-bottom:14px}
+.settings-ch-title{
+  font-size:10px;letter-spacing:2px;text-transform:uppercase;
+  padding:6px 0 8px;border-bottom:1px solid var(--card-border);
+  margin-bottom:10px;color:var(--accent);
+}
+.file-row{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.file-row-label{font-size:10px;color:var(--text-secondary);width:72px;flex-shrink:0;letter-spacing:.5px;line-height:1.4}
+.file-row input[type="file"]{flex:1;font-size:10px;color:var(--text-secondary);background:rgba(255,255,255,.04);border:1px solid var(--card-border);border-radius:8px;padding:5px 7px;cursor:pointer}
+.file-row input[type="file"]::file-selector-button{background:rgba(200,169,110,.25);border:none;color:var(--accent);font-size:10px;border-radius:5px;padding:3px 7px;cursor:pointer;margin-right:5px}
+.file-saved-tag{font-size:9px;color:#6db86d;letter-spacing:1px;margin-left:2px;display:none}
+.file-saved-tag.visible{display:inline}
+.settings-divider{height:1px;background:var(--card-border);margin:14px 0}
+.settings-note{font-size:10px;color:var(--text-tertiary);line-height:1.7}
+.settings-note em{color:var(--accent);font-style:normal}
+.clear-btn{margin-top:10px;width:100%;padding:8px;border-radius:8px;border:1px solid rgba(200,80,80,.3);background:rgba(200,80,80,.08);color:#e08080;font-size:10px;letter-spacing:2px;cursor:pointer;text-transform:uppercase;transition:all .2s}
+.clear-btn:hover{background:rgba(200,80,80,.18)}
+/* TIPS */
+.tips-panel{position:fixed;bottom:24px;left:24px;z-index:10;width:260px}
+.tips-toggle{display:flex;align-items:center;gap:7px;cursor:pointer;background:none;border:none;padding:0}
+.tips-toggle-dot{width:5px;height:5px;border-radius:50%;background:var(--text-tertiary);flex-shrink:0}
+.tips-toggle-label{font-size:10px;letter-spacing:1.5px;color:var(--text-tertiary);text-transform:uppercase}
+.tips-body{display:none;margin-bottom:8px;background:rgba(10,22,40,.92);border:1px solid var(--card-border);border-radius:12px;padding:16px 18px;backdrop-filter:blur(16px)}
+.tips-body.open{display:block}
+.tips-title{font-size:9px;letter-spacing:3px;text-transform:uppercase;color:var(--accent);margin-bottom:12px}
+.tips-item{display:flex;gap:10px;margin-bottom:10px;align-items:flex-start}
+.tips-item:last-child{margin-bottom:0}
+.tips-num{font-size:9px;font-family:'Courier New',monospace;color:var(--accent);opacity:.7;flex-shrink:0;margin-top:1px;width:14px}
+.tips-text{font-size:10px;color:var(--text-secondary);line-height:1.7}
+.tips-text em{color:var(--text-primary);font-style:normal}
+.tips-divider{height:1px;background:var(--card-border);margin:10px 0}
+.tips-warn{font-size:9px;color:rgba(224,128,128,.7);line-height:1.6}
+/* OVERLAY */
+#overlay{position:fixed;inset:0;z-index:100;background:#07111e;display:flex;flex-direction:column;align-items:center;justify-content:center;transition:opacity 1s ease}
+#overlay.hidden{opacity:0;pointer-events:none}
+.overlay-hotel{font-size:10px;letter-spacing:6px;text-transform:uppercase;color:rgba(200,169,110,.5);margin-bottom:32px}
+.overlay-title{font-size:22px;font-weight:300;letter-spacing:6px;text-transform:uppercase;color:var(--text-primary);margin-bottom:8px}
+.overlay-sub{font-size:11px;letter-spacing:2px;color:var(--text-secondary);margin-bottom:40px;text-align:center;line-height:1.8}
+.overlay-note{font-size:10px;color:var(--text-tertiary);margin-bottom:28px;text-align:center;line-height:1.7;max-width:320px}
+#startBtn{padding:14px 48px;border-radius:100px;border:1px solid rgba(200,169,110,.5);background:rgba(200,169,110,.12);color:var(--accent);font-size:12px;letter-spacing:4px;text-transform:uppercase;cursor:pointer;transition:all .25s}
+#startBtn:hover{background:rgba(200,169,110,.25);border-color:rgba(200,169,110,.8)}
+/* LIGHT MODE */
+body.light-mode .card{background:rgba(255,255,255,.55);border-color:rgba(0,0,0,.08)}
+body.light-mode .clock{color:#1a1a2e}
+body.light-mode .clock-date{color:rgba(30,30,60,.5)}
+body.light-mode .track-name{color:#1a1a2e}
+body.light-mode .track-meta,.track-count{color:rgba(30,30,60,.45)}
+body.light-mode .now-playing-eyebrow{color:rgba(30,30,60,.35)}
+body.light-mode .divider{background:rgba(0,0,0,.08)}
+body.light-mode .vol-track{background:rgba(0,0,0,.08)}
+body.light-mode .vol-label,.vol-val{color:rgba(30,30,60,.35)}
+body.light-mode .chip{background:rgba(0,0,0,.05);color:rgba(30,30,60,.35)}
+body.light-mode .chip.on{background:rgba(var(--accent-rgb),.15);color:var(--accent-dark);border-color:rgba(var(--accent-rgb),.35)}
+body.light-mode .override-section{border-top-color:rgba(0,0,0,.08)}
+body.light-mode .override-label{color:rgba(30,30,60,.35)}
+body.light-mode .override-btn{background:rgba(0,0,0,.04);border-color:rgba(0,0,0,.10);color:rgba(30,30,60,.55)}
+body.light-mode .override-btn.current-period{background:rgba(var(--accent-rgb),.18);border-color:rgba(var(--accent-rgb),.5);color:var(--accent-dark)}
+body.light-mode .hotel-name{color:rgba(30,30,60,.4)}
+body.light-mode .hotel-sub{color:rgba(30,30,60,.25)}
+body.light-mode .settings-btn{background:rgba(255,255,255,.6);border-color:rgba(0,0,0,.12);color:rgba(30,30,60,.5)}
+body.light-mode .tips-toggle-label,.tips-toggle-dot{color:rgba(30,30,60,.35)}
+body.light-mode .channel-bar{background:rgba(0,0,0,.04);border-color:rgba(0,0,0,.08)}
+body.light-mode .ch-btn{color:rgba(30,30,60,.35)}
+body.light-mode .vol-guide{background:rgba(var(--accent-rgb),.06);border-color:rgba(var(--accent-rgb),.15)}
+body.light-mode .vol-guide-label{color:rgba(30,30,60,.35)}
+body.light-mode .vol-guide-desc{color:rgba(30,30,60,.6)}
+body.light-mode .pl-dot{background:rgba(0,0,0,.12);border-color:rgba(0,0,0,.15)}
+/* RESPONSIVE */
+@media(max-width:480px){
+  body{padding:72px 0 100px;justify-content:flex-start}
+  .card{padding:24px 18px 20px;border-radius:16px;width:calc(100vw - 32px)}
+  .clock{font-size:42px;letter-spacing:1px}
+  .clock-date{font-size:10px;margin-bottom:12px}
+  .period-badge{font-size:10px;letter-spacing:2px;margin-bottom:16px}
+  .track-name{font-size:15px}
+  .override-grid{grid-template-columns:repeat(2,1fr);gap:4px}
+  .override-btn{font-size:8px;padding:6px 4px}
+  .channel-bar{gap:4px}
+  .ch-btn{font-size:8px;padding:7px 2px}
+  .ch-icon{font-size:12px}
+  .tips-panel{width:calc(100vw - 32px);left:16px;bottom:16px}
+  .settings-panel{width:calc(100vw - 32px);right:16px;bottom:64px;max-height:70vh}
+  .settings-btn{bottom:16px;right:16px}
+  .manual-banner{top:46px;font-size:8px;padding:4px 14px}
 }
 </style>
 </head>
 <body>
-
-<!-- 環境光 -->
 <div id="ambient">
   <div class="orb" id="orb1"></div>
   <div class="orb" id="orb2"></div>
   <div class="orb" id="orb3"></div>
 </div>
-
-<!-- タイムラインバー -->
 <div class="timeline" id="timeline">
   <div class="tl-seg" data-idx="0"></div>
   <div class="tl-seg" data-idx="1"></div>
@@ -828,40 +271,29 @@ body.light-mode .timeline .tl-seg.past {
   <div class="tl-seg" data-idx="4"></div>
   <div class="tl-seg" data-idx="5"></div>
 </div>
-
-<!-- ホテル名 -->
 <div class="hotel-header">
   <div class="hotel-name">LOBII</div>
   <div class="hotel-sub">Hotel BGM System — Powered by Mixtery</div>
 </div>
-
-<!-- 手動オーバーライドバナー -->
 <div class="manual-banner" id="manualBanner">Manual Override Active</div>
-
-<!-- トースト -->
 <div class="toast" id="toast"></div>
 
-<!-- START オーバーレイ -->
 <div id="overlay">
   <div class="overlay-hotel">Powered by Mixtery</div>
   <div class="overlay-title">LOBII</div>
   <div class="overlay-sub">
     ホテル向け自動音響管理システム<br>
-    <span style="font-size:10px;letter-spacing:1px;color:rgba(245,240,232,0.3);">Hotel BGM System — Acoustic Automation</span>
+    <span style="font-size:10px;letter-spacing:1px;color:rgba(245,240,232,.3);">Hotel BGM System v3.0</span>
   </div>
-  <div class="overlay-note" id="overlayNote">
-    前回保存されたBGMファイルを確認しています…
-  </div>
+  <div class="overlay-note" id="overlayNote">前回保存されたBGMファイルを確認しています…</div>
   <button id="startBtn">▶ &nbsp; 再生開始</button>
 </div>
 
-<!-- ── メインカード ── -->
 <div class="card">
-
-  <div style="text-align:center;">
-    <div class="clock-wrap">
-      <div class="clock" id="clock">--:--:--</div>
-    </div>
+  <div style="text-align:center">
+    <!-- 空間チャンネルセレクター -->
+    <div class="channel-bar" id="channelBar"></div>
+    <div class="clock-wrap"><div class="clock" id="clock">--:--:--</div></div>
     <div class="clock-date" id="clockDate">—</div>
     <div class="period-badge" id="periodBadge">
       <span class="period-dot" id="periodDot"></span>
@@ -874,6 +306,27 @@ body.light-mode .timeline .tl-seg.past {
   <div class="now-playing-eyebrow">Now Playing</div>
   <div class="track-name" id="trackName">—</div>
   <div class="track-meta" id="trackMeta">ファイル未設定</div>
+  <div class="track-count" id="trackCount"></div>
+  <div class="playlist-dots" id="playlistDots"></div>
+
+  <!-- 音量ガイダンス -->
+  <div class="vol-guide" id="volGuide">
+    <div class="vol-guide-label">推奨音量 — Recommended Volume</div>
+    <div class="vol-guide-row">
+      <div>
+        <div class="vol-guide-db" id="volGuideDb">—</div>
+        <div class="vol-guide-unit">dB</div>
+      </div>
+      <div class="vol-guide-desc" id="volGuideDesc">—</div>
+    </div>
+    <div class="vol-guide-bar"><div class="vol-guide-fill" id="volGuideFill" style="width:0%"></div></div>
+  </div>
+
+  <!-- 商用ライセンス表示 -->
+  <div class="license-chip">
+    <span>✓</span>
+    <span>Original BGM — Commercial Use Licensed</span>
+  </div>
 
   <div class="vol-section">
     <div class="vol-row">
@@ -893,40 +346,26 @@ body.light-mode .timeline .tl-seg.past {
     <div class="chip" id="chipXfade">—</div>
     <div class="chip on" id="chipLoop">LOOP</div>
     <div class="chip" id="chipDB">INDEXEDDB</div>
+    <div class="chip" id="chipVocal">INST ONLY</div>
   </div>
 
-  <!-- 手動オーバーライド -->
   <div class="override-section">
     <div class="override-label">Manual Override — スタッフ切替</div>
     <div class="override-grid" id="overrideGrid"></div>
   </div>
-
 </div>
 
-<!-- 運用ガイダンス Tips -->
+<!-- Tips -->
 <div class="tips-panel" id="tipsPanel">
   <div class="tips-body" id="tipsBody">
     <div class="tips-title">ご利用ガイド — Staff Guide</div>
-    <div class="tips-item">
-      <div class="tips-num">01</div>
-      <div class="tips-text">このURLを<em>ブラウザのお気に入り</em>に登録してください。次回から1タップで起動できます。</div>
-    </div>
-    <div class="tips-item">
-      <div class="tips-num">02</div>
-      <div class="tips-text">起動後は<em>「再生開始」を押すだけ</em>で、時刻に合わせたBGMが24時間自動で流れ続けます。</div>
-    </div>
-    <div class="tips-item">
-      <div class="tips-num">03</div>
-      <div class="tips-text">BGMを変えたいときは右下の<em>⚙ボタン</em>からファイルを設定。次回以降は自動で復元されます。</div>
-    </div>
-    <div class="tips-item">
-      <div class="tips-num">04</div>
-      <div class="tips-text">画面下部の<em>時間帯ボタン</em>を押すと、いつでも手動で切り替えられます（1時間後に自動復帰）。</div>
-    </div>
+    <div class="tips-item"><div class="tips-num">01</div><div class="tips-text">このURLを<em>ブラウザのお気に入り</em>に登録。次回から1タップで起動できます。</div></div>
+    <div class="tips-item"><div class="tips-num">02</div><div class="tips-text">上部のエリアボタンで<em>空間を選択</em>してから再生してください。</div></div>
+    <div class="tips-item"><div class="tips-num">03</div><div class="tips-text"><em>推奨音量</em>を参考にスピーカーの音量を設定してください。</div></div>
+    <div class="tips-item"><div class="tips-num">04</div><div class="tips-text">右下の<em>⚙ボタン</em>からBGMファイルを設定。停電後も自動復元されます。</div></div>
+    <div class="tips-item"><div class="tips-num">05</div><div class="tips-text">時間帯ボタンで<em>手動切替</em>が可能（1時間後に自動スケジュールに復帰）。</div></div>
     <div class="tips-divider"></div>
-    <div class="tips-warn">
-      ⚠ BGMファイルはこの端末のブラウザ内に保存されます。別の端末・別のブラウザでは再設定が必要です。
-    </div>
+    <div class="tips-warn">⚠ BGMはインストゥルメンタル（歌詞なし）のオリジナル楽曲です。商用利用ライセンス付き。</div>
   </div>
   <button class="tips-toggle" id="tipsToggle">
     <span class="tips-toggle-dot"></span>
@@ -936,442 +375,297 @@ body.light-mode .timeline .tl-seg.past {
 
 <!-- 設定ボタン -->
 <button class="settings-btn" id="settingsBtn" title="BGMファイル設定">⚙</button>
-
 <div class="settings-panel" id="settingsPanel">
   <h3>BGM ファイル設定</h3>
   <div id="fileInputs"></div>
   <div class="settings-divider"></div>
   <div class="settings-note">
-    選択したファイルは <em>IndexedDB</em> にブラウザ内保存されます。<br>
-    停電・リロード後も自動で復元・再生されます。<br>
-    対応フォーマット：MP3 / WAV / OGG / AAC / M4A<br><br>
-    <span style="color:rgba(224,128,128,0.65);">
-    ⚠ ファイルはこの端末・このブラウザにのみ保存されます。<br>
-    別の端末やブラウザでは再設定が必要です。<br>
-    「シークレットモード」では保存されません。
-    </span>
+    ファイルは <em>IndexedDB</em> にブラウザ内保存。停電・リロード後も自動復元。<br>
+    対応：MP3 / WAV / OGG / AAC / M4A<br><br>
+    <span style="color:rgba(224,128,128,.65)">⚠ この端末・このブラウザにのみ保存。別端末では再設定が必要。シークレットモード不可。</span>
   </div>
   <button class="clear-btn" id="clearDbBtn">⚠ 保存データをすべて消去</button>
 </div>
 
-<!-- Audio Elements (2ch for crossfade) -->
 <audio id="audioChA" loop></audio>
 <audio id="audioChB" loop></audio>
 
 <script>
 'use strict';
 
-/* ═══════════════════════════════════════════════════════
-   PERIOD DEFINITIONS
-═══════════════════════════════════════════════════════ */
-const PERIODS = [
-  {
-    key: 'early-morning',
-    label: 'Early Morning',
-    sublabel: '早朝',
-    startH: 6, endH: 9,
-    trackLabel: '早朝のBGM — Track 1',
-    light: true,
-    theme: {
-      // 夜明け：淡いアンバーホワイト。深夜の暗さから優しく明けていく
-      bgFrom: '#f0e8d8', bgTo: '#e8dcc8',
-      accent: '#a86828',
-      accentRgb: '168,104,40',
-      accentDark: '#7a4a18',
-      orb1: '#e8c870', orb2: '#d4a050', orb3: '#f8e0a0',
-      orbOp: 0.30
-    }
-  },
-  {
-    key: 'late-morning',
-    label: 'Late Morning',
-    sublabel: '午前',
-    startH: 9, endH: 12,
-    trackLabel: '午前のBGM — Track 2',
-    light: true,
-    theme: {
-      // 午前：明るく清潔なパールブルー。アンバーからブルーへ自然に移行
-      bgFrom: '#e8f2f8', bgTo: '#d8eaf6',
-      accent: '#2870b0',
-      accentRgb: '40,112,176',
-      accentDark: '#1a5088',
-      orb1: '#88c0e8', orb2: '#50a0d8', orb3: '#c0e0f8',
-      orbOp: 0.35
-    }
-  },
-  {
-    key: 'afternoon',
-    label: 'Afternoon',
-    sublabel: '午後',
-    startH: 12, endH: 15,
-    trackLabel: '午後のBGM — Track 3',
-    light: true,
-    theme: {
-      // さらに落ち着かせたアクアティール。SUNSETへ自然につながる深み
-      bgFrom: '#a8c4c4', bgTo: '#98b4b4',
-      accent: '#187080',
-      accentRgb: '24,112,128',
-      accentDark: '#0e5060',
-      orb1: '#409098', orb2: '#207888', orb3: '#70b0b8',
-      orbOp: 0.32
-    }
-  },
-  {
-    key: 'sunset',
-    label: 'Sunset',
-    sublabel: '夕方',
-    startH: 15, endH: 18,
-    trackLabel: '夕方のBGM — Track 4',
-    light: false,
-    theme: {
-      // 黄昏：もう少し明るめのバーントオレンジ。Afternoonとのつながりを保ちつつ夕焼け感
-      bgFrom: '#7a3010', bgTo: '#a04820',
-      accent: '#f0a060',
-      accentRgb: '240,160,96',
-      accentDark: '#c07030',
-      orb1: '#c06030', orb2: '#f0a060', orb3: '#f8c888',
-      orbOp: 0.28
-    }
-  },
-  {
-    key: 'night',
-    label: 'Night',
-    sublabel: '夜',
-    startH: 18, endH: 23,
-    trackLabel: '夜のBGM — Track 5',
-    light: false,
-    theme: {
-      // 夜：Sunsetのテラコッタから落ち着いたディープブルーへ。完全な暗さの手前
-      bgFrom: '#0e1e38', bgTo: '#142848',
-      accent: '#c0a870',
-      accentRgb: '192,168,112',
-      accentDark: '#907840',
-      orb1: '#283858', orb2: '#c0a870', orb3: '#706090',
-      orbOp: 0.15
-    }
-  },
-  {
-    key: 'midnight',
-    label: 'Midnight',
-    sublabel: '深夜',
-    startH: 23, endH: 6,
-    trackLabel: '深夜のBGM — Track 6',
-    light: false,
-    theme: {
-      // 深夜：Nightのネイビーからさらに深く沈む。夜明けに向けてほのかに戻り始める色
-      bgFrom: '#080e1a', bgTo: '#0c1428',
-      accent: '#6080a8',
-      accentRgb: '96,128,168',
-      accentDark: '#405880',
-      orb1: '#101c30', orb2: '#6080a8', orb3: '#202c40',
-      orbOp: 0.11
-    }
-  }
+/* ── 空間チャンネル定義 ── */
+const CHANNELS = [
+  { key:'lobby',    label:'ロビー',   icon:'🏨', volMin:45, volMax:50, volDesc:'静粛で格調ある空間。ゲストの第一印象を形成します。' },
+  { key:'lounge',   label:'ラウンジ', icon:'🛋️', volMin:50, volMax:55, volDesc:'リラックスできる会話空間。低音域を活かした演出。' },
+  { key:'dining',   label:'食事処',   icon:'🍽️', volMin:48, volMax:53, volDesc:'食事のリズムに寄り添う穏やかな音量帯。' },
+  { key:'bar', label:'バー',     icon:'🚶', volMin:40, volMax:45, volDesc:'空気感のみを演出する最小音量。' },
 ];
 
-/* ═══════════════════════════════════════════════════════
-   CONFIG
-═══════════════════════════════════════════════════════ */
-const CROSSFADE_MS   = 4000;   // クロスフェード時間
-const CROSSFADE_STEP = 80;     // ms/ステップ
-const CHECK_MS       = 5000;   // 時間帯チェック間隔
-const DB_NAME        = 'HotelBGMv2';
-const DB_STORE       = 'tracks';
-const MANUAL_RESUME_MS = 60 * 60 * 1000; // 手動override後、1時間で自動復帰
+/* ── 時間帯定義 ── */
+const PERIODS = [
+  { key:'early-morning', label:'Early Morning', sublabel:'早朝', startH:6,  endH:9,
+    light:true, theme:{ bgFrom:'#f0e8d8', bgTo:'#e8dcc8', accent:'#a86828', accentRgb:'168,104,40', accentDark:'#7a4a18', orb1:'#e8c870', orb2:'#d4a050', orb3:'#f8e0a0', orbOp:.30 }},
+  { key:'late-morning',  label:'Late Morning',  sublabel:'午前', startH:9,  endH:12,
+    light:true, theme:{ bgFrom:'#e8f2f8', bgTo:'#d8eaf6', accent:'#2870b0', accentRgb:'40,112,176', accentDark:'#1a5088', orb1:'#88c0e8', orb2:'#50a0d8', orb3:'#c0e0f8', orbOp:.35 }},
+  { key:'afternoon',     label:'Afternoon',     sublabel:'午後', startH:12, endH:15,
+    light:true, theme:{ bgFrom:'#a8c4c4', bgTo:'#98b4b4', accent:'#187080', accentRgb:'24,112,128', accentDark:'#0e5060', orb1:'#409098', orb2:'#207888', orb3:'#70b0b8', orbOp:.32 }},
+  { key:'sunset',        label:'Sunset',        sublabel:'夕方', startH:15, endH:18,
+    light:false, theme:{ bgFrom:'#7a3010', bgTo:'#a04820', accent:'#f0a060', accentRgb:'240,160,96', accentDark:'#c07030', orb1:'#c06030', orb2:'#f0a060', orb3:'#f8c888', orbOp:.28 }},
+  { key:'night',         label:'Night',         sublabel:'夜',   startH:18, endH:23,
+    light:false, theme:{ bgFrom:'#0e1e38', bgTo:'#142848', accent:'#c0a870', accentRgb:'192,168,112', accentDark:'#907840', orb1:'#283858', orb2:'#c0a870', orb3:'#706090', orbOp:.15 }},
+  { key:'midnight',      label:'Midnight',      sublabel:'深夜', startH:23, endH:6,
+    light:false, theme:{ bgFrom:'#080e1a', bgTo:'#0c1428', accent:'#6080a8', accentRgb:'96,128,168', accentDark:'#405880', orb1:'#101c30', orb2:'#6080a8', orb3:'#202c40', orbOp:.11 }},
+];
 
-/* ═══════════════════════════════════════════════════════
-   STATE
-═══════════════════════════════════════════════════════ */
+/* ── 設定 ── */
+const CROSSFADE_MS   = 4000;
+const CROSSFADE_STEP = 80;
+const CHECK_MS       = 5000;
+const DB_NAME        = 'LobiiV3';
+const DB_STORE       = 'tracks';
+const TRACKS_PER_SLOT = 3; // 各スロット最大3曲
+const MANUAL_RESUME_MS = 60 * 60 * 1000;
+
+/* ── 状態 ── */
 let db = null;
-let isStarted      = false;
-let activePeriodIdx = -1;   // 現在再生中の時間帯インデックス
+let isStarted       = false;
+let activePeriodIdx = -1;
+let activeChannelIdx = 0;
 let manualOverride  = false;
 let manualResumeTimer = null;
-
-// 2chクロスフェード管理
-let chActive = 0;  // 0 = audioChA, 1 = audioChB
+let chActive = 0;
 const audioEls = [
   document.getElementById('audioChA'),
-  document.getElementById('audioChB')
+  document.getElementById('audioChB'),
 ];
-
-// ファイルBlob（メモリキャッシュ）
-const trackBlobs = new Array(6).fill(null);
-// ObjectURL キャッシュ
-const trackURLs  = new Array(6).fill(null);
-
+// [channel][period][trackIdx] の3次元配列でBlob/URLを管理
+const trackBlobs = Array.from({length:4}, () => Array.from({length:6}, () => new Array(TRACKS_PER_SLOT).fill(null)));
+const trackURLs  = Array.from({length:4}, () => Array.from({length:6}, () => new Array(TRACKS_PER_SLOT).fill(null)));
+// 各スロットの現在再生中トラックインデックス
+const currentTrackIdx = Array.from({length:4}, () => new Array(6).fill(0));
 let xfadeTimer = null;
 
-/* ═══════════════════════════════════════════════════════
-   INDEXEDDB
-═══════════════════════════════════════════════════════ */
+/* ── IndexedDB ── */
 function openDB() {
-  return new Promise((resolve, reject) => {
+  return new Promise((res,rej) => {
     const req = indexedDB.open(DB_NAME, 1);
-    req.onupgradeneeded = e => {
-      e.target.result.createObjectStore(DB_STORE);
-    };
-    req.onsuccess = e => resolve(e.target.result);
-    req.onerror   = e => reject(e.target.error);
+    req.onupgradeneeded = e => e.target.result.createObjectStore(DB_STORE);
+    req.onsuccess = e => res(e.target.result);
+    req.onerror   = e => rej(e.target.error);
   });
 }
-
-function dbPut(key, value) {
-  return new Promise((resolve, reject) => {
-    const tx = db.transaction(DB_STORE, 'readwrite');
-    tx.objectStore(DB_STORE).put(value, key);
-    tx.oncomplete = resolve;
-    tx.onerror    = e => reject(e.target.error);
+function dbPut(key, val) {
+  return new Promise((res,rej) => {
+    const tx = db.transaction(DB_STORE,'readwrite');
+    tx.objectStore(DB_STORE).put(val, key);
+    tx.oncomplete = res; tx.onerror = e => rej(e.target.error);
   });
 }
-
 function dbGet(key) {
-  return new Promise((resolve, reject) => {
-    const tx = db.transaction(DB_STORE, 'readonly');
+  return new Promise((res,rej) => {
+    const tx = db.transaction(DB_STORE,'readonly');
     const req = tx.objectStore(DB_STORE).get(key);
-    req.onsuccess = e => resolve(e.target.result);
-    req.onerror   = e => reject(e.target.error);
+    req.onsuccess = e => res(e.target.result); req.onerror = e => rej(e.target.error);
   });
 }
-
-function dbDelete(key) {
-  return new Promise((resolve, reject) => {
-    const tx = db.transaction(DB_STORE, 'readwrite');
-    tx.objectStore(DB_STORE).delete(key);
-    tx.oncomplete = resolve;
-    tx.onerror    = e => reject(e.target.error);
-  });
-}
-
 async function dbClearAll() {
-  return new Promise((resolve, reject) => {
-    const tx = db.transaction(DB_STORE, 'readwrite');
+  return new Promise((res,rej) => {
+    const tx = db.transaction(DB_STORE,'readwrite');
     tx.objectStore(DB_STORE).clear();
-    tx.oncomplete = resolve;
-    tx.onerror    = e => reject(e.target.error);
+    tx.oncomplete = res; tx.onerror = e => rej(e.target.error);
   });
 }
 
-/* ═══════════════════════════════════════════════════════
-   PERIOD HELPERS
-═══════════════════════════════════════════════════════ */
+/* ── 時間帯判定 ── */
 function getPeriodIdx(hour) {
-  for (let i = 0; i < PERIODS.length; i++) {
+  for (let i=0;i<PERIODS.length;i++) {
     const p = PERIODS[i];
-    if (p.startH < p.endH) {
-      if (hour >= p.startH && hour < p.endH) return i;
-    } else {
-      // midnight: 23〜翌6
-      if (hour >= p.startH || hour < p.endH) return i;
-    }
+    if (p.startH < p.endH) { if (hour>=p.startH && hour<p.endH) return i; }
+    else { if (hour>=p.startH || hour<p.endH) return i; }
   }
-  return 4; // fallback: night
+  return 4;
 }
 
-/* ═══════════════════════════════════════════════════════
-   THEME
-═══════════════════════════════════════════════════════ */
+/* ── テーマ ── */
 function applyTheme(idx) {
-  const p = PERIODS[idx];
-  const t = p.theme;
-  const r = document.documentElement;
-
+  const p=PERIODS[idx], t=p.theme, r=document.documentElement;
   r.style.setProperty('--bg-from', t.bgFrom);
   r.style.setProperty('--bg-to',   t.bgTo);
   r.style.setProperty('--accent',  t.accent);
-  r.style.setProperty('--accent2', lighten(t.accent, 30));
-  // light mode用のRGB・dark値をCSS変数に渡す
+  r.style.setProperty('--accent2', lighten(t.accent,30));
   if (t.accentRgb)  r.style.setProperty('--accent-rgb',  t.accentRgb);
   if (t.accentDark) r.style.setProperty('--accent-dark', t.accentDark);
-
-  document.getElementById('orb1').style.background = t.orb1;
-  document.getElementById('orb2').style.background = t.orb2;
-  document.getElementById('orb3').style.background = t.orb3;
-  document.getElementById('orb1').style.opacity = t.orbOp;
-  document.getElementById('orb2').style.opacity = t.orbOp;
-  document.getElementById('orb3').style.opacity = t.orbOp * 0.6;
-
-  // vol bar / dot color
-  document.querySelectorAll('.vol-fill').forEach(el => {
-    el.style.background = p.light ? t.accentDark : t.accent;
+  ['orb1','orb2','orb3'].forEach((id,i) => {
+    const el=document.getElementById(id);
+    el.style.background = t['orb'+(i+1)];
+    el.style.opacity    = i===2 ? t.orbOp*.6 : t.orbOp;
   });
+  document.querySelectorAll('.vol-fill').forEach(el => el.style.background = p.light ? t.accentDark : t.accent);
   document.getElementById('periodDot').style.background = p.light ? t.accentDark : t.accent;
-
-  // period badge color（light modeは暗い色で）
   const badge = document.getElementById('periodBadge');
-  if (p.light) {
-    badge.style.color       = t.accentDark;
-    badge.style.borderColor = `rgba(${t.accentRgb},0.3)`;
-    badge.style.background  = `rgba(${t.accentRgb},0.10)`;
-  } else {
-    badge.style.color       = t.accent;
-    badge.style.borderColor = `rgba(${t.accentRgb || '200,169,110'},0.3)`;
-    badge.style.background  = `rgba(${t.accentRgb || '200,169,110'},0.08)`;
-  }
-
-  // body に light-mode クラスを付け外し
+  badge.style.color       = p.light ? t.accentDark : t.accent;
+  badge.style.borderColor = `rgba(${t.accentRgb},.3)`;
+  badge.style.background  = `rgba(${t.accentRgb},.08)`;
   document.body.classList.toggle('light-mode', !!p.light);
 }
-
 function lighten(hex, amt) {
-  let c = parseInt(hex.slice(1), 16);
-  let r = Math.min(255, (c >> 16) + amt);
-  let g = Math.min(255, ((c >> 8) & 0xff) + amt);
-  let b = Math.min(255, (c & 0xff) + amt);
-  return '#' + ((r<<16)|(g<<8)|b).toString(16).padStart(6,'0');
+  let c=parseInt(hex.slice(1),16);
+  return '#'+[c>>16,(c>>8)&0xff,c&0xff].map(v=>Math.min(255,v+amt).toString(16).padStart(2,'0')).join('');
 }
 
-/* ═══════════════════════════════════════════════════════
-   TIMELINE BAR
-═══════════════════════════════════════════════════════ */
-function updateTimeline(currentIdx) {
-  document.querySelectorAll('.tl-seg').forEach((seg, i) => {
-    seg.classList.remove('active','past');
-    if (i === currentIdx) seg.classList.add('active');
-    else if (i < currentIdx) seg.classList.add('past');
+/* ── タイムライン ── */
+function updateTimeline(idx) {
+  document.querySelectorAll('.tl-seg').forEach((seg,i) => {
+    seg.classList.toggle('active', i===idx);
+    seg.classList.toggle('past',   i<idx);
+    seg.classList.remove(...(i!==idx&&i>=idx?['active','past']:[]));
   });
 }
 
-/* ═══════════════════════════════════════════════════════
-   CLOCK
-═══════════════════════════════════════════════════════ */
-const DAYS_JA = ['日','月','火','水','木','金','土'];
+/* ── 時計 ── */
+const DAYS_JA=['日','月','火','水','木','金','土'];
 function updateClock() {
-  const now = new Date();
-  const h = String(now.getHours()).padStart(2,'0');
-  const m = String(now.getMinutes()).padStart(2,'0');
-  const s = String(now.getSeconds()).padStart(2,'0');
-  document.getElementById('clock').textContent = `${h}:${m}:${s}`;
-
-  const mo = now.getMonth()+1;
-  const d  = now.getDate();
-  const wd = DAYS_JA[now.getDay()];
-  document.getElementById('clockDate').textContent =
-    `${now.getFullYear()}年 ${mo}月${d}日（${wd}）`;
+  const now=new Date();
+  document.getElementById('clock').textContent =
+    [now.getHours(),now.getMinutes(),now.getSeconds()].map(v=>String(v).padStart(2,'0')).join(':');
+  const mo=now.getMonth()+1, d=now.getDate(), wd=DAYS_JA[now.getDay()];
+  document.getElementById('clockDate').textContent = `${now.getFullYear()}年 ${mo}月${d}日（${wd}）`;
 }
 
-/* ═══════════════════════════════════════════════════════
-   VOLUME UI
-═══════════════════════════════════════════════════════ */
+/* ── 音量UI ── */
 function updateVolUI() {
-  const vA = audioEls[0].volume;
-  const vB = audioEls[1].volume;
-  const pA = Math.round(vA * 100);
-  const pB = Math.round(vB * 100);
-  document.getElementById('volFillA').style.width = pA + '%';
-  document.getElementById('volValA').textContent  = pA + '%';
-  document.getElementById('volFillB').style.width = pB + '%';
-  document.getElementById('volValB').textContent  = pB + '%';
+  [0,1].forEach(i => {
+    const pct = Math.round(audioEls[i].volume*100);
+    document.getElementById('volFill'+['A','B'][i]).style.width = pct+'%';
+    document.getElementById('volVal'+['A','B'][i]).textContent  = pct+'%';
+  });
 }
 
-/* ═══════════════════════════════════════════════════════
-   CROSSFADE ENGINE
-═══════════════════════════════════════════════════════ */
-function crossfadeTo(idx, onDone) {
-  if (!isStarted) return;
+/* ── 音量ガイダンスUI ── */
+function updateVolGuide(chIdx) {
+  const ch = CHANNELS[chIdx];
+  const mid = (ch.volMin + ch.volMax) / 2;
+  document.getElementById('volGuideDb').textContent   = `${ch.volMin}〜${ch.volMax}`;
+  document.getElementById('volGuideDesc').textContent = ch.volDesc;
+  // 40dB=0% 60dB=100% の範囲でバー表示
+  const pct = Math.round(((mid - 35) / 30) * 100);
+  document.getElementById('volGuideFill').style.width = Math.min(100,Math.max(0,pct))+'%';
+}
 
-  const period  = PERIODS[idx];
-  const nextCh  = 1 - chActive;
+/* ── プレイリストドット更新 ── */
+function updatePlaylistDots(chIdx, pIdx) {
+  const dots = document.getElementById('playlistDots');
+  dots.innerHTML = '';
+  for (let i=0;i<TRACKS_PER_SLOT;i++) {
+    const dot = document.createElement('div');
+    dot.className = 'pl-dot';
+    if (trackBlobs[chIdx][pIdx][i]) dot.classList.add('loaded');
+    if (i === currentTrackIdx[chIdx][pIdx]) dot.classList.add('active');
+    dot.title = `Track ${i+1}`;
+    dot.addEventListener('click', () => { if (!isStarted) return; playTrackAt(chIdx, pIdx, i, true); });
+    dots.appendChild(dot);
+  }
+  // カウント表示
+  const loaded = trackBlobs[chIdx][pIdx].filter(Boolean).length;
+  document.getElementById('trackCount').textContent =
+    loaded > 0 ? `${loaded} / ${TRACKS_PER_SLOT} tracks loaded` : '';
+}
+
+/* ── クロスフェードエンジン ── */
+function getTrackURL(chIdx, pIdx) {
+  const idx = currentTrackIdx[chIdx][pIdx];
+  return trackURLs[chIdx][pIdx][idx] || null;
+}
+function getNextTrackIdx(chIdx, pIdx) {
+  // 次のロード済みトラックをシャッフル
+  const loaded = trackURLs[chIdx][pIdx].map((u,i) => u ? i : -1).filter(i=>i>=0);
+  if (loaded.length === 0) return 0;
+  if (loaded.length === 1) return loaded[0];
+  const cur = currentTrackIdx[chIdx][pIdx];
+  const others = loaded.filter(i => i !== cur);
+  return others[Math.floor(Math.random() * others.length)];
+}
+
+function crossfadeTo(chIdx, pIdx, force=false) {
+  if (!isStarted) return;
+  const url = getTrackURL(chIdx, pIdx);
+  const nextCh   = 1 - chActive;
   const curAudio = audioEls[chActive];
   const nxtAudio = audioEls[nextCh];
 
-  // URLを設定
-  const url = trackURLs[idx];
   if (!url) {
-    // ファイル未設定: フェードアウトのみ
-    setChip('chipState', 'NO FILE', 'warn');
-    fadeOutAudio(curAudio, () => {
-      if (onDone) onDone();
-    });
-    updatePeriodUI(idx);
+    setChip('chipState','NO FILE','warn');
+    fadeOutAudio(curAudio, null);
+    updatePeriodUI(chIdx, pIdx);
     return;
   }
-
-  // 次チャンネルにURLをセット（変わっている場合のみ）
-  if (nxtAudio.src !== url) {
-    nxtAudio.src = url;
-    nxtAudio.load();
-  }
+  if (nxtAudio.src !== url) { nxtAudio.src = url; nxtAudio.load(); }
   nxtAudio.volume = 0;
   nxtAudio.loop = true;
-
   nxtAudio.play().then(() => {
-    setChip('chipXfade', 'CROSSFADE', 'on');
-    setChip('chipState', 'PLAYING', 'on');
-
-    const steps  = CROSSFADE_MS / CROSSFADE_STEP;
-    const dVol   = 1 / steps;
+    setChip('chipXfade','CROSSFADE','on');
+    setChip('chipState','PLAYING','on');
+    const steps = CROSSFADE_MS / CROSSFADE_STEP;
+    const dVol  = 1 / steps;
     const startVol = curAudio.paused ? 0 : curAudio.volume;
-
     clearInterval(xfadeTimer);
     xfadeTimer = setInterval(() => {
-      // フェードイン
       nxtAudio.volume = Math.min(1, nxtAudio.volume + dVol);
-      // フェードアウト
-      if (!curAudio.paused) {
-        curAudio.volume = Math.max(0, curAudio.volume - (startVol / steps));
-      }
+      if (!curAudio.paused) curAudio.volume = Math.max(0, curAudio.volume - startVol/steps);
       updateVolUI();
-
       if (nxtAudio.volume >= 1) {
         clearInterval(xfadeTimer);
-        curAudio.pause();
-        curAudio.volume = 0;
+        curAudio.pause(); curAudio.volume = 0;
         nxtAudio.volume = 1;
         chActive = nextCh;
-        setChip('chipXfade', '—');
+        setChip('chipXfade','—');
         updateVolUI();
-        if (onDone) onDone();
       }
     }, CROSSFADE_STEP);
-
-    updatePeriodUI(idx);
-
-  }).catch(err => {
-    console.warn('Playback error:', err);
-    setChip('chipState', 'ERROR', 'warn');
-  });
+    updatePeriodUI(chIdx, pIdx);
+  }).catch(() => setChip('chipState','ERROR','warn'));
 }
-
 function fadeOutAudio(audio, cb) {
-  if (!audio || audio.paused) { if(cb) cb(); return; }
-  const steps = (CROSSFADE_MS / 2) / CROSSFADE_STEP;
-  const dVol  = audio.volume / steps;
+  if (!audio||audio.paused) { if(cb) cb(); return; }
+  const steps=(CROSSFADE_MS/2)/CROSSFADE_STEP, dVol=audio.volume/steps;
   clearInterval(xfadeTimer);
   xfadeTimer = setInterval(() => {
     audio.volume = Math.max(0, audio.volume - dVol);
     updateVolUI();
-    if (audio.volume <= 0) {
-      clearInterval(xfadeTimer);
-      audio.pause();
-      if (cb) cb();
-    }
+    if (audio.volume<=0) { clearInterval(xfadeTimer); audio.pause(); if(cb) cb(); }
   }, CROSSFADE_STEP);
 }
-
-/* ═══════════════════════════════════════════════════════
-   PERIOD UI UPDATE
-═══════════════════════════════════════════════════════ */
-function updatePeriodUI(idx) {
-  const p = PERIODS[idx];
-  document.getElementById('periodLabel').textContent = `${p.label}　${p.sublabel}`;
-  document.getElementById('trackName').textContent   = p.trackLabel;
-  document.getElementById('trackMeta').textContent   =
-    trackBlobs[idx] ? trackBlobs[idx].name : 'ファイル未設定';
-  applyTheme(idx);
-  updateTimeline(idx);
-  updateOverrideButtons(idx);
+function playTrackAt(chIdx, pIdx, trackI, isManual=false) {
+  currentTrackIdx[chIdx][pIdx] = trackI;
+  crossfadeTo(chIdx, pIdx, true);
+  updatePlaylistDots(chIdx, pIdx);
+  if (isManual) showToast(`Track ${trackI+1} を再生中`);
 }
 
-/* ═══════════════════════════════════════════════════════
-   PERIOD SWITCH LOGIC
-═══════════════════════════════════════════════════════ */
-function switchToPeriod(idx, isManual = false) {
-  if (idx === activePeriodIdx && !isManual) return;
-  activePeriodIdx = idx;
+/* ── 期間UI更新 ── */
+function updatePeriodUI(chIdx, pIdx) {
+  const p  = PERIODS[pIdx];
+  const ch = CHANNELS[chIdx];
+  document.getElementById('periodLabel').textContent = `${p.label}　${p.sublabel}`;
+  document.getElementById('trackName').textContent   = `${ch.label} — ${p.label} BGM`;
+  const curTIdx = currentTrackIdx[chIdx][pIdx];
+  const file = trackBlobs[chIdx][pIdx][curTIdx];
+  document.getElementById('trackMeta').textContent = file ? file.name : 'ファイル未設定';
+  applyTheme(pIdx);
+  updateTimeline(pIdx);
+  updateOverrideButtons(pIdx);
+  updateVolGuide(chIdx);
+  updatePlaylistDots(chIdx, pIdx);
+}
 
-  crossfadeTo(idx);
-
+/* ── 期間切替 ── */
+function switchToPeriod(pIdx, isManual=false) {
+  if (pIdx === activePeriodIdx && !isManual) return;
+  activePeriodIdx = pIdx;
+  // 次のロード済みトラックをランダム選択
+  const nextT = getNextTrackIdx(activeChannelIdx, pIdx);
+  currentTrackIdx[activeChannelIdx][pIdx] = nextT;
+  crossfadeTo(activeChannelIdx, pIdx);
   if (isManual) {
     manualOverride = true;
     document.getElementById('manualBanner').classList.add('visible');
@@ -1385,258 +679,215 @@ function switchToPeriod(idx, isManual = false) {
     }, MANUAL_RESUME_MS);
   }
 }
-
 function checkPeriod() {
   if (!isStarted || manualOverride) return;
   const idx = getPeriodIdx(new Date().getHours());
-  switchToPeriod(idx);
+  if (idx !== activePeriodIdx) switchToPeriod(idx);
 }
 
-/* ═══════════════════════════════════════════════════════
-   OVERRIDE BUTTONS
-═══════════════════════════════════════════════════════ */
+/* ── チャンネル切替 ── */
+function switchChannel(chIdx) {
+  activeChannelIdx = chIdx;
+  document.querySelectorAll('.ch-btn').forEach((btn,i) => btn.classList.toggle('active', i===chIdx));
+  // 同じ時間帯のまま空間チャンネルだけ切替
+  const pIdx = activePeriodIdx >= 0 ? activePeriodIdx : getPeriodIdx(new Date().getHours());
+  const nextT = getNextTrackIdx(chIdx, pIdx);
+  currentTrackIdx[chIdx][pIdx] = nextT;
+  crossfadeTo(chIdx, pIdx, true);
+  updateVolGuide(chIdx);
+  updatePlaylistDots(chIdx, pIdx);
+  showToast(`${CHANNELS[chIdx].label} に切り替えました`);
+}
+
+/* ── チャンネルバー構築 ── */
+function buildChannelBar() {
+  const bar = document.getElementById('channelBar');
+  CHANNELS.forEach((ch, i) => {
+    const btn = document.createElement('button');
+    btn.className = 'ch-btn' + (i===0?' active':'');
+    btn.innerHTML = `<span class="ch-icon">${ch.icon}</span>${ch.label}`;
+    btn.addEventListener('click', () => switchChannel(i));
+    bar.appendChild(btn);
+  });
+}
+
+/* ── Override ボタン ── */
 function buildOverrideButtons() {
   const grid = document.getElementById('overrideGrid');
   grid.innerHTML = '';
   PERIODS.forEach((p, i) => {
     const btn = document.createElement('button');
     btn.className = 'override-btn';
-    btn.dataset.idx = i;
     const endLabel = p.endH < p.startH ? `翌${String(p.endH).padStart(2,'0')}:00` : `${String(p.endH).padStart(2,'0')}:00`;
-    btn.innerHTML = `${p.label}<br><span class="override-time">${String(p.startH).padStart(2,'0')}:00 – ${endLabel}</span>`;
-    btn.addEventListener('click', () => {
-      switchToPeriod(i, true);
-      showToast(`${p.label} に切り替えました`);
-    });
+    btn.innerHTML = `${p.label}<br><span class="override-time">${String(p.startH).padStart(2,'0')}:00–${endLabel}</span>`;
+    btn.addEventListener('click', () => { switchToPeriod(i,true); showToast(`${p.label} に切り替えました`); });
     grid.appendChild(btn);
   });
 }
-
 function updateOverrideButtons(activeIdx) {
-  document.querySelectorAll('.override-btn').forEach((btn, i) => {
-    btn.classList.toggle('current-period', i === activeIdx);
-  });
+  document.querySelectorAll('.override-btn').forEach((btn,i) => btn.classList.toggle('current-period', i===activeIdx));
 }
 
-/* ═══════════════════════════════════════════════════════
-   FILE INPUTS（設定パネル）
-═══════════════════════════════════════════════════════ */
+/* ── ファイル設定パネル ── */
 function buildFileInputs() {
   const container = document.getElementById('fileInputs');
   container.innerHTML = '';
-  PERIODS.forEach((p, i) => {
-    const row = document.createElement('div');
-    row.className = 'file-row';
-
-    const lbl = document.createElement('div');
-    lbl.className = 'file-row-label';
-    lbl.style.color = p.theme.accent;
-    lbl.innerHTML = `Track ${i+1}<br><span style="font-size:9px;color:var(--text-tertiary)">${p.label}</span>`;
-
-    const inp = document.createElement('input');
-    inp.type = 'file';
-    // iOS Safari / Android Chrome 向けに拡張子も明示
-    inp.accept = 'audio/*,.mp3,.m4a,.wav,.ogg,.aac,.flac,.mp4';
-    inp.id = `file_${i}`;
-    // capture属性は付与しない（音楽ファイル選択を優先）
-
-    const savedTag = document.createElement('span');
-    savedTag.className = 'file-saved-tag';
-    savedTag.id = `saved_${i}`;
-    savedTag.textContent = '✓ 保存済';
-
-    inp.addEventListener('change', async function() {
-      const file = this.files[0];
-      if (!file) return;
-
-      // iOSでFileをそのまま渡すとObjectURL生成後に無効化されるケースがある。
-      // ArrayBuffer → Blob → File と再構築してから使う。
-      const buf = await file.arrayBuffer();
-      const blob = new Blob([buf], { type: file.type || 'audio/mpeg' });
-      const safeFile = new File([blob], file.name, { type: blob.type });
-
-      await saveTrack(i, safeFile);
-      loadTrackFromBlob(i, safeFile);
-      showToast(`Track ${i+1} を保存しました`);
+  CHANNELS.forEach((ch, ci) => {
+    const chTitle = document.createElement('div');
+    chTitle.className = 'settings-ch-title';
+    chTitle.textContent = `${ch.icon} ${ch.label}`;
+    container.appendChild(chTitle);
+    PERIODS.forEach((p, pi) => {
+      for (let ti=0; ti<TRACKS_PER_SLOT; ti++) {
+        const row  = document.createElement('div');
+        row.className = 'file-row';
+        const lbl  = document.createElement('div');
+        lbl.className = 'file-row-label';
+        lbl.style.color = p.theme.accent;
+        lbl.innerHTML = `${p.sublabel}<br><span style="font-size:8px;opacity:.6">Track ${ti+1}</span>`;
+        const inp  = document.createElement('input');
+        inp.type   = 'file';
+        inp.accept = 'audio/*,.mp3,.m4a,.wav,.ogg,.aac,.flac,.mp4';
+        inp.id     = `file_${ci}_${pi}_${ti}`;
+        const tag  = document.createElement('span');
+        tag.className = 'file-saved-tag';
+        tag.id = `saved_${ci}_${pi}_${ti}`;
+        tag.textContent = '✓';
+        // 初期状態チェック
+        if (trackBlobs[ci][pi][ti]) tag.classList.add('visible');
+        inp.addEventListener('change', async function() {
+          const file = this.files[0]; if(!file) return;
+          const buf  = await file.arrayBuffer();
+          const blob = new Blob([buf], {type: file.type || 'audio/mpeg'});
+          const safeFile = new File([blob], file.name, {type: blob.type});
+          await dbPut(`track_${ci}_${pi}_${ti}`, safeFile);
+          await dbPut(`track_${ci}_${pi}_${ti}_name`, file.name);
+          if (trackURLs[ci][pi][ti]) URL.revokeObjectURL(trackURLs[ci][pi][ti]);
+          trackBlobs[ci][pi][ti] = safeFile;
+          trackURLs[ci][pi][ti]  = URL.createObjectURL(safeFile);
+          tag.classList.add('visible');
+          updatePlaylistDots(activeChannelIdx, activePeriodIdx);
+          updateDBChip();
+          showToast(`${ch.label} / ${p.sublabel} Track ${ti+1} 保存しました`);
+          // 現在再生中なら即時反映
+          if (ci===activeChannelIdx && pi===activePeriodIdx && ti===currentTrackIdx[ci][pi]) {
+            crossfadeTo(ci, pi, true);
+          }
+        });
+        row.appendChild(lbl); row.appendChild(inp); row.appendChild(tag);
+        container.appendChild(row);
+      }
     });
-
-    row.appendChild(lbl);
-    row.appendChild(inp);
-    row.appendChild(savedTag);
-    container.appendChild(row);
   });
 }
 
-/* ═══════════════════════════════════════════════════════
-   TRACK LOADING
-═══════════════════════════════════════════════════════ */
-async function saveTrack(idx, file) {
-  // Blobとして保存（ファイル名もメタとして保存）
-  await dbPut(`track_${idx}`, file);
-  await dbPut(`track_${idx}_name`, file.name);
-}
-
-function loadTrackFromBlob(idx, file) {
-  // 古いObjectURLを解放
-  if (trackURLs[idx]) URL.revokeObjectURL(trackURLs[idx]);
-  trackBlobs[idx] = file;
-  trackURLs[idx]  = URL.createObjectURL(file);
-
-  // 保存済みタグ表示
-  const tag = document.getElementById(`saved_${idx}`);
-  if (tag) tag.classList.add('visible');
-
-  // 現在再生中のトラックなら今すぐ切り替え
-  if (isStarted && idx === activePeriodIdx) {
-    crossfadeTo(idx, null);
-    document.getElementById('trackMeta').textContent = file.name;
-  }
-}
-
+/* ── DB全ロード ── */
 async function loadAllTracksFromDB() {
-  let anyLoaded = false;
-  for (let i = 0; i < 6; i++) {
+  let any = false;
+  for (let ci=0;ci<4;ci++) for (let pi=0;pi<6;pi++) for (let ti=0;ti<TRACKS_PER_SLOT;ti++) {
     try {
-      const blob = await dbGet(`track_${i}`);
-      const name = await dbGet(`track_${i}_name`);
+      const blob = await dbGet(`track_${ci}_${pi}_${ti}`);
+      const name = await dbGet(`track_${ci}_${pi}_${ti}_name`);
       if (blob) {
-        const namedFile = new File([blob], name || `track_${i+1}.mp3`, { type: blob.type });
-        loadTrackFromBlob(i, namedFile);
-        anyLoaded = true;
+        const f = new File([blob], name||`track.mp3`, {type:blob.type});
+        trackBlobs[ci][pi][ti] = f;
+        trackURLs[ci][pi][ti]  = URL.createObjectURL(f);
+        const tag = document.getElementById(`saved_${ci}_${pi}_${ti}`);
+        if (tag) tag.classList.add('visible');
+        any = true;
       }
-    } catch(e) {
-      console.warn(`Track ${i} load error:`, e);
-    }
+    } catch(e) {}
   }
-  return anyLoaded;
+  return any;
 }
 
-/* ═══════════════════════════════════════════════════════
-   CHIP / UI HELPERS
-═══════════════════════════════════════════════════════ */
-function setChip(id, text, cls = '') {
-  const el = document.getElementById(id);
-  el.textContent = text;
-  el.className = 'chip' + (cls ? ` ${cls}` : '');
+/* ── chip / UI ── */
+function setChip(id, text, cls='') {
+  const el=document.getElementById(id);
+  el.textContent=text;
+  el.className='chip'+(cls?' '+cls:'');
 }
-
-let toastTimer = null;
-function showToast(msg) {
-  const t = document.getElementById('toast');
-  t.textContent = msg;
-  t.classList.add('show');
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => t.classList.remove('show'), 2800);
-}
-
-/* ═══════════════════════════════════════════════════════
-   DB STATUS CHIP
-═══════════════════════════════════════════════════════ */
 function updateDBChip() {
-  const anyFile = trackBlobs.some(b => b !== null);
-  setChip('chipDB', anyFile ? 'DB LOADED' : 'DB EMPTY', anyFile ? 'on' : '');
+  const any = trackBlobs.some(ch => ch.some(p => p.some(Boolean)));
+  setChip('chipDB', any?'DB LOADED':'DB EMPTY', any?'on':'');
+}
+let toastTimer=null;
+function showToast(msg) {
+  const t=document.getElementById('toast');
+  t.textContent=msg; t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer=setTimeout(()=>t.classList.remove('show'),2800);
 }
 
-/* ═══════════════════════════════════════════════════════
-   TIPS PANEL TOGGLE
-═══════════════════════════════════════════════════════ */
+/* ── Tips トグル ── */
 document.getElementById('tipsToggle').addEventListener('click', () => {
-  const body  = document.getElementById('tipsBody');
-  const label = document.getElementById('tipsToggleLabel');
-  const isOpen = body.classList.toggle('open');
-  label.textContent = isOpen ? '閉じる' : '使い方を見る';
+  const b=document.getElementById('tipsBody'), open=b.classList.toggle('open');
+  document.getElementById('tipsToggleLabel').textContent = open?'閉じる':'使い方を見る';
 });
 
-/* ═══════════════════════════════════════════════════════
-   SETTINGS PANEL TOGGLE
-═══════════════════════════════════════════════════════ */
+/* ── 設定パネル ── */
 document.getElementById('settingsBtn').addEventListener('click', () => {
   document.getElementById('settingsPanel').classList.toggle('open');
 });
 document.addEventListener('click', e => {
-  const panel = document.getElementById('settingsPanel');
-  const btn   = document.getElementById('settingsBtn');
-  if (!panel.contains(e.target) && e.target !== btn) {
-    panel.classList.remove('open');
-  }
+  const panel=document.getElementById('settingsPanel'), btn=document.getElementById('settingsBtn');
+  if (!panel.contains(e.target)&&e.target!==btn) panel.classList.remove('open');
 });
-
 document.getElementById('clearDbBtn').addEventListener('click', async () => {
   if (!confirm('保存されたBGMデータをすべて削除しますか？')) return;
   await dbClearAll();
-  for (let i = 0; i < 6; i++) {
-    if (trackURLs[i]) URL.revokeObjectURL(trackURLs[i]);
-    trackBlobs[i] = null;
-    trackURLs[i]  = null;
-    const tag = document.getElementById(`saved_${i}`);
+  for (let ci=0;ci<4;ci++) for (let pi=0;pi<6;pi++) for (let ti=0;ti<TRACKS_PER_SLOT;ti++) {
+    if (trackURLs[ci][pi][ti]) URL.revokeObjectURL(trackURLs[ci][pi][ti]);
+    trackBlobs[ci][pi][ti]=null; trackURLs[ci][pi][ti]=null;
+    const tag=document.getElementById(`saved_${ci}_${pi}_${ti}`);
     if (tag) tag.classList.remove('visible');
-    const inp = document.getElementById(`file_${i}`);
-    if (inp) inp.value = '';
+    const inp=document.getElementById(`file_${ci}_${pi}_${ti}`);
+    if (inp) inp.value='';
   }
-  updateDBChip();
+  updateDBChip(); updatePlaylistDots(activeChannelIdx,activePeriodIdx);
   showToast('保存データを消去しました');
 });
 
-/* ═══════════════════════════════════════════════════════
-   START BUTTON
-═══════════════════════════════════════════════════════ */
+/* ── START ── */
 document.getElementById('startBtn').addEventListener('click', async () => {
-  isStarted = true;
-  const overlay = document.getElementById('overlay');
+  isStarted=true;
+  const overlay=document.getElementById('overlay');
   overlay.classList.add('hidden');
-  setTimeout(() => overlay.style.display = 'none', 1100);
-
+  setTimeout(()=>overlay.style.display='none', 1100);
   updateDBChip();
-  const idx = getPeriodIdx(new Date().getHours());
-  activePeriodIdx = -1; // 強制切替
-  switchToPeriod(idx);
+  setChip('chipVocal','INST ONLY','on');
+  const pIdx=getPeriodIdx(new Date().getHours());
+  activePeriodIdx=-1;
+  switchToPeriod(pIdx);
   setInterval(checkPeriod, CHECK_MS);
 });
 
-/* ═══════════════════════════════════════════════════════
-   INIT
-═══════════════════════════════════════════════════════ */
+/* ── INIT ── */
 async function init() {
-  // 時計スタート
   updateClock();
   setInterval(updateClock, 1000);
-
-  // UI構築
+  buildChannelBar();
   buildOverrideButtons();
   buildFileInputs();
-
-  // 初期テーマ（オーバーレイ中も適用）
-  const initIdx = getPeriodIdx(new Date().getHours());
+  const initIdx=getPeriodIdx(new Date().getHours());
   applyTheme(initIdx);
   updateTimeline(initIdx);
-  document.getElementById('periodLabel').textContent =
-    `${PERIODS[initIdx].label}　${PERIODS[initIdx].sublabel}`;
-
-  // IndexedDB初期化
+  updateVolGuide(0);
+  document.getElementById('periodLabel').textContent = `${PERIODS[initIdx].label}　${PERIODS[initIdx].sublabel}`;
   try {
     db = await openDB();
-    setChip('chipDB', 'DB READY', 'on');
-
-    // DBからトラックをロード
-    document.getElementById('overlayNote').textContent = '保存されたBGMを読み込んでいます…';
+    setChip('chipDB','DB READY','on');
+    document.getElementById('overlayNote').textContent='保存されたBGMを読み込んでいます…';
     const loaded = await loadAllTracksFromDB();
     updateDBChip();
-
-    if (loaded) {
-      document.getElementById('overlayNote').textContent =
-        '前回のBGMファイルを復元しました。再生開始を押してください。';
-    } else {
-      document.getElementById('overlayNote').textContent =
-        'BGMファイルが未設定です。再生開始後、⚙から設定してください。';
-    }
+    document.getElementById('overlayNote').textContent = loaded
+      ? '前回のBGMファイルを復元しました。エリアを選択して再生開始してください。'
+      : 'BGMファイルが未設定です。再生開始後、⚙から設定してください。';
   } catch(e) {
-    console.error('IndexedDB error:', e);
-    setChip('chipDB', 'DB ERROR', 'warn');
-    document.getElementById('overlayNote').textContent =
-      '再生開始を押すと BGM システムが起動します。';
+    setChip('chipDB','DB ERROR','warn');
+    document.getElementById('overlayNote').textContent='再生開始を押すとシステムが起動します。';
   }
 }
-
 init();
 </script>
 </body>
